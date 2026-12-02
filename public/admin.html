@@ -474,7 +474,7 @@ Co-Founder, The Compound
             <div class="tcontrols">
               <input class="search" placeholder="Name, email, city…" oninput="filterT('contacts',this.value)">
               <select class="fsel" id="cf" onchange="filterT('contacts','')">
-                <option value="">All Sources</option><option>Booking</option><option>Inquiry</option><option>Member</option><option>Meta</option>
+                <option value="">All Sources</option><option value="website">Website form</option><option value="angela consult">Angela consult (ad page)</option><option value="adrienne zoom">Adrienne Zoom</option><option value="booking request">Booking request</option><option value="inquiry">Inquiry</option><option value="meta">Meta leads</option>
               </select>
               <button class="btn btn-primary btn-sm" onclick="openAddContact()">+ Add</button>
             </div>
@@ -879,16 +879,42 @@ async function loadDB() {
       fetch('/api/admin/bookings',  { headers: adminHeaders() }),
     ]);
     if (cRes.status === 401 || bRes.status === 401) { doLogout(); alert('Your session expired. Please sign in again.'); return; }
-    if (cRes.ok) { const d = await cRes.json(); DB.contacts = d.contacts || []; }
-    if (bRes.ok) { const d = await bRes.json(); DB.bookings = d.bookings || []; }
+    const problems = [];
+    if (cRes.ok) { const d = await cRes.json(); DB.contacts = d.contacts || []; } else problems.push('contacts: ' + ((await cRes.json().catch(()=>({}))).error || cRes.status));
+    if (bRes.ok) { const d = await bRes.json(); DB.bookings = d.bookings || []; } else problems.push('bookings: ' + ((await bRes.json().catch(()=>({}))).error || bRes.status));
+    showLoadStatus(problems.length ? 'Could not load live data from Airtable (' + problems.join('; ') + '). The numbers below may be out of date.' : '');
   } catch(e) {
-    console.warn('Could not load live data, using cache:', e.message);
+    showLoadStatus('Could not reach the server (' + e.message + '). The numbers below may be out of date.');
   }
   // Load QR lib from localStorage only
   try {
     const s = localStorage.getItem('cw_qr_lib');
     if (s) DB.qrLib = JSON.parse(s);
   } catch(e) {}
+}
+
+function showLoadStatus(err) {
+  const d = document.getElementById('todayDate');
+  if (d) d.textContent = 'Updated ' + new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+  let b = document.getElementById('loadErr');
+  if (!b) {
+    b = document.createElement('div'); b.id = 'loadErr'; b.setAttribute('role','alert');
+    b.style.cssText = 'background:#F6E3DF;color:#7A2A1E;border:1px solid #E2B4AA;padding:10px 14px;margin:0 0 16px;font-size:12px;display:none';
+    const top = document.querySelector('.topbar'); if (top) top.insertAdjacentElement('afterend', b);
+  }
+  b.textContent = err; b.style.display = err ? 'block' : 'none';
+}
+
+// Keep the dashboard current: reload every 2 minutes while open, and whenever the tab comes back into view.
+let autoRefreshTimer = null;
+async function quietRefresh() {
+  if (!adminKey || document.hidden || document.getElementById('drawer')?.classList.contains('open')) return;
+  await loadDB(); renderAll();
+}
+function startAutoRefresh() {
+  if (autoRefreshTimer) return;
+  autoRefreshTimer = setInterval(quietRefresh, 2 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) quietRefresh(); });
 }
 
 function saveDB() {
@@ -903,6 +929,7 @@ async function init() {
     new Date().toLocaleDateString('en-US',{weekday:'short',month:'long',day:'numeric',year:'numeric'});
   await loadDB();
   renderAll();
+  startAutoRefresh();
   drawCharts();
   genQR();
   renderQRLib();
@@ -1072,7 +1099,7 @@ function renderAll() { renderContacts(); renderBookings(); renderMembers(); upda
 function set(id,v) { const e=document.getElementById(id); if(e) e.textContent=v; }
 function updateStats() {
   const rev = DB.bookings.reduce((s,b)=>s+(b.amount||0),0);
-  const inq = DB.contacts.filter(c=>(c.source||'').includes('Inquiry')).length;
+  const inq = DB.contacts.filter(c=>c.source && c.source!=='Manual Entry').length;
   set('sv','—'); set('sb', DB.bookings.length); set('si', inq);
   set('sr','$'+rev.toLocaleString()); set('sc', DB.contacts.length); set('sm', DB.members.length);
   set('sv-c',''); set('sb-c',''); set('si-c',''); set('sr-c','');
@@ -1247,7 +1274,7 @@ function filterT(type, q) {
   q=(q||'').toLowerCase();
   if(type==='contacts'){
     const f=document.getElementById('cf')?.value?.toLowerCase()||'';
-    const d=DB.contacts.filter(c=>(!q||[c.name,c.email,c.city,c.practitioner].join(' ').toLowerCase().includes(q))&&(!f||(c.source||'').toLowerCase().includes(f)));
+    const d=DB.contacts.filter(c=>(!q||[c.name,c.email,c.city,c.practitioner,c.notes].join(' ').toLowerCase().includes(q))&&(!f||(c.source||'').toLowerCase().includes(f)));
     pg.contacts=1; renderContacts(d,1);
   } else if(type==='bookings'){
     const f=document.getElementById('bf')?.value?.toLowerCase()||'';
@@ -1737,7 +1764,7 @@ function exportCSV(){
 }
 
 async function refreshData(){
-  const btn=event.target; btn.textContent='↻ Loading…'; btn.disabled=true;
+  const btn=(window.event&&window.event.target)||document.querySelector('.topbar-actions .btn-primary'); btn.textContent='↻ Loading…'; btn.disabled=true;
   await loadDB();
   updateStats(); drawCharts(); renderAll();
   btn.textContent='↻ Refresh'; btn.disabled=false;

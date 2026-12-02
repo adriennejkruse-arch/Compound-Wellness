@@ -310,7 +310,7 @@ app.post('/api/submit-inquiry', async (req, res) => {
     // Which ad brought them here (campaign names only). Stored with the request, never sent to Slack or Klaviyo.
     const adNote = ad && ad.consent && (ad.source || ad.campaign) ? 'Ad attribution: ' + [ad.source, ad.medium, ad.campaign, ad.content].filter(Boolean).join(' / ') : '';
     const notesWithAd = [notes, adNote].filter(Boolean).join('\n');
-    const ref = String(crypto.randomInt(1000, 10000));   // short reference shown in Slack and searchable in Airtable
+    const ref = String(crypto.randomInt(1000, 10000));   // short reference shown in Slack, searchable in Airtable and the admin page
 
     // Resolve the date/time string — some flows use `date`+`time`, others pack it into `consultTime`
     const requestedDate = date || consultTime || '';
@@ -322,10 +322,10 @@ app.post('/api/submit-inquiry', async (req, res) => {
       'Email':           email,
       'Phone':           phone  || '',
       'City':            city   || '',
-      'Notes':           notesWithAd,
+      'Notes':           [`Ref #${ref}`, practitioner ? `Asked about: ${practitioner}` : '', notesWithAd].filter(Boolean).join('\n'),
       'Source Form':     airtableSource,
       'Submission Date': nowPST(),
-    });
+    }, { typecast: true });
 
     // Save booking details to Booking Requests table, linked back to the contact
     const bookingFields = {
@@ -342,7 +342,7 @@ app.post('/api/submit-inquiry', async (req, res) => {
       if (!isNaN(d)) bookingFields['Requested Date'] = d.toISOString().split('T')[0];
     }
     if (contactRecord) bookingFields['Related Contact'] = [contactRecord.id];
-    await saveToAirtable('Booking Requests', bookingFields);
+    await saveToAirtable('Booking Requests', bookingFields, { typecast: true });
 
     // Klaviyo (marketing): never receives anyone who contacted a medical practitioner. Those requests live only in
     // Airtable (the admin dashboard), the internal email to adrienne@compoundoc.com, and the generic Slack alert.
@@ -438,6 +438,7 @@ function verifyAdminToken(token) {
 }
 
 function adminAuth(req, res, next) {
+  res.set('Cache-Control', 'no-store');
   if (!verifyAdminToken(req.headers['x-admin-key'] || '')) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
