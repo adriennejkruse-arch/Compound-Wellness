@@ -502,6 +502,54 @@ app.get('/api/admin/contacts', adminAuth, async (req, res) => {
   }
 });
 
+// Every inquiry in one list: the person (Contacts) joined with what they asked for (Booking Requests, linked by Related Contact).
+// Admin-only. This is the secure place for full detail; Slack and Klaviyo still never get it.
+function adInfo(notes, source) {
+  const m = String(notes || '').match(/Ad attribution: ([^\n]+)/);
+  const parts = m ? m[1].split(' / ') : [];
+  const metaLead = /meta/i.test(String(source || ''));
+  const fromAd = metaLead || /facebook|instagram|meta|fb|ig/i.test(m ? m[1] : '');
+  return { fromMeta: fromAd, adSource: metaLead ? 'Meta lead form (imported)' : (m ? m[1] : ''), campaign: parts[2] || '' };
+}
+app.get('/api/admin/inquiries', adminAuth, async (req, res) => {
+  if (!base) return res.json({ inquiries: [] });
+  try {
+    const [contacts, requests] = await Promise.all([
+      base('Contacts').select({ maxRecords: 1000 }).all(),
+      base('Booking Requests').select({ maxRecords: 2000 }).all(),
+    ]);
+    const byContact = new Map();
+    for (const r of requests) for (const cid of (r.fields['Related Contact'] || [])) {
+      if (!byContact.has(cid)) byContact.set(cid, []);
+      byContact.get(cid).push(r);
+    }
+    const inquiries = contacts.map(c => {
+      const f = c.fields, notes = f['Notes'] || '';
+      const reqs = (byContact.get(c.id) || []).map(r => ({
+        id: r.id,
+        practitioner: r.fields['Requested Practitioner'] || '',
+        date: r.fields['Requested Date'] || '',
+        time: r.fields['Requested Time'] || '',
+        details: r.fields['Inquiry Details'] || '',
+        status: r.fields['Status'] || 'Pending',
+        submitted: r.fields['Submission Date (PST)'] || '',
+        title: r.fields['Request Name'] || '',
+      })).sort((a, b) => String(b.submitted).localeCompare(String(a.submitted)));
+      const refs = [...new Set([...(notes.match(/#\d{4}/g) || []), ...reqs.flatMap(r => r.title.match(/#\d{4}/g) || [])])];
+      return {
+        id: c.id, name: f['Name'] || '', email: f['Email'] || '', phone: f['Phone'] || '', city: f['City'] || '',
+        source: f['Source Form'] || '', status: f['Status'] || 'New Lead', notes,
+        submitted: f['Submission Date'] || (c._rawJson && c._rawJson.createdTime) || '',
+        refs, requests: reqs, ...adInfo(notes, f['Source Form']),
+      };
+    }).sort((a, b) => new Date(b.submitted || 0) - new Date(a.submitted || 0));
+    res.json({ inquiries });
+  } catch (err) {
+    console.error('Admin inquiries error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Bulk add of leads that came from somewhere else (for example a Meta lead form export).
 // Import: each person is saved to Contacts (so they show in the admin panel) and gets their own generic Slack message.
 // Nobody is added to Klaviyo and nothing is sent to Meta. Emails are a separate step below, so they are never sent by accident.

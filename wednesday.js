@@ -26,6 +26,7 @@ const CFG = {
   addressLine: '419 N PCH, Laguna Beach, CA 92651',
   mapsQuery: '419 N Pacific Coast Hwy, Laguna Beach, CA 92651',
   weeksAhead: 6,                        // how many upcoming Wednesdays to offer
+  closedBefore: '2027-01-06',          // every Wednesday before this date shows as Full and takes no sign-ups (holiday break); '' to turn off
   cancelledDates: [],                   // skip a Wednesday, e.g. ['2026-11-25']
   donation: { presets: [10, 20, 35, 50], min: 5, max: 500 },
   siteUrl: 'https://www.compoundoc.com',
@@ -245,7 +246,7 @@ function register(deps) {
 
   function publicSession(iso, c) {
     const taken = c[eventId(iso)] || 0;
-    const left = Math.max(0, CFG.capacity - taken);
+    const left = (CFG.closedBefore && iso < CFG.closedBefore) ? 0 : Math.max(0, CFG.capacity - taken);
     return { date: iso, label: shortLabel(iso), longLabel: longLabel(iso), spotsLeft: left, full: left === 0, ...reflectionFor(iso) };
   }
 
@@ -270,6 +271,7 @@ function register(deps) {
       if (v.error) return res.status(400).json({ error: v.error });
       const { firstName, lastName, email, phone, date } = v.value;
       if (!upcomingDates().includes(date)) return res.status(400).json({ error: 'That date is not open for registration.' });
+      if (CFG.closedBefore && date < CFG.closedBefore) return res.status(409).json({ error: 'Sorry, that Wednesday is full. Please choose a date in January.' });
       const id = eventId(date);
       if (!ID_RE.test(id)) return res.status(400).json({ error: 'Invalid date.' });
 

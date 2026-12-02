@@ -315,6 +315,10 @@ html,body{height:100%;font-family:'DM Sans',sans-serif;font-weight:300;font-size
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1" y="8" width="3" height="7"/><rect x="6" y="5" width="3" height="10"/><rect x="11" y="2" width="3" height="13"/></svg>
         <span>Analytics</span>
       </button>
+      <button class="nav-btn" data-panel="inquiries" onclick="showPanel('inquiries')">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10"/><path d="M1.5 4l6.5 5 6.5-5"/></svg>
+        <span>Inquiries</span>
+      </button>
       <button class="nav-btn" data-panel="contacts" onclick="showPanel('contacts')">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="5" r="3"/><path d="M2 14c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg>
         <span>Contacts</span>
@@ -371,7 +375,7 @@ html,body{height:100%;font-family:'DM Sans',sans-serif;font-weight:300;font-size
         <div class="stat-grid">
           <div class="stat-card"><div class="stat-lbl">Visitors</div><div class="stat-val" id="sv">—</div><div class="stat-chg up" id="sv-c"></div></div>
           <div class="stat-card"><div class="stat-lbl">Bookings</div><div class="stat-val" id="sb">—</div><div class="stat-chg up" id="sb-c"></div></div>
-          <div class="stat-card"><div class="stat-lbl">Inquiries</div><div class="stat-val" id="si">—</div><div class="stat-chg up" id="si-c"></div></div>
+          <div class="stat-card" style="cursor:pointer" onclick="showPanel('inquiries')" title="See every inquiry"><div class="stat-lbl">Inquiries</div><div class="stat-val" id="si">—</div><div class="stat-chg up" id="si-c"></div></div>
           <div class="stat-card"><div class="stat-lbl">Revenue</div><div class="stat-val" id="sr">—</div><div class="stat-chg up" id="sr-c"></div></div>
           <div class="stat-card"><div class="stat-lbl">Contacts</div><div class="stat-val" id="sc">—</div><div class="stat-chg up"></div></div>
           <div class="stat-card"><div class="stat-lbl">Members</div><div class="stat-val" id="sm">—</div><div class="stat-chg up"></div></div>
@@ -421,6 +425,34 @@ html,body{height:100%;font-family:'DM Sans',sans-serif;font-weight:300;font-size
               <button class="btn btn-ghost btn-sm" onclick="utmToQR()">→ QR Code</button>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- ── INQUIRIES ─────────────────────────────────────── -->
+      <div id="panel-inquiries" class="panel">
+        <div class="stat-grid" style="grid-template-columns:repeat(4,1fr)">
+          <div class="stat-card"><div class="stat-lbl">All inquiries</div><div class="stat-val" id="iqAll">—</div></div>
+          <div class="stat-card"><div class="stat-lbl">Last 7 days</div><div class="stat-val" id="iqWeek">—</div></div>
+          <div class="stat-card"><div class="stat-lbl">From Meta ads</div><div class="stat-val" id="iqMeta">—</div></div>
+          <div class="stat-card"><div class="stat-lbl">Requests pending</div><div class="stat-val" id="iqPend">—</div></div>
+        </div>
+        <div class="tcard">
+          <div class="thead">
+            <span class="thead-title">Every inquiry, newest first</span>
+            <div class="tcontrols">
+              <input class="search" id="iqQ" placeholder="Name, email, phone, #ref, comment…" oninput="filterInq()">
+              <select class="fsel" id="iqSrc" onchange="filterInq()"><option value="">All sources</option></select>
+              <select class="fsel" id="iqAd" onchange="filterInq()"><option value="">Any channel</option><option value="meta">From Meta ads</option><option value="other">Not from an ad</option></select>
+              <button class="btn btn-ghost btn-sm" onclick="exportInqCSV()">Export CSV</button>
+            </div>
+          </div>
+          <div style="overflow-x:auto">
+            <table class="dtable" aria-label="Inquiries table">
+              <thead><tr><th>Received</th><th>Name</th><th>Contact</th><th>Came from</th><th>Asked about</th><th>Requested time</th><th>Comments</th><th>Status</th><th></th></tr></thead>
+              <tbody id="tInq"></tbody>
+            </table>
+          </div>
+          <div class="tfoot"><span id="iqCount">—</span><div class="pager" id="iqPager"></div></div>
         </div>
       </div>
 
@@ -865,8 +897,8 @@ function doLogout() {
 // DATA
 // ═══════════════════════════════════════════════════════════
 const PG = 20;
-let DB = { contacts:[], bookings:[], members:[], qrLib:[] };
-let pg = { contacts:1, bookings:1, members:1 };
+let DB = { contacts:[], bookings:[], members:[], qrLib:[], inquiries:[] };
+let pg = { contacts:1, bookings:1, members:1, inquiries:1 };
 
 function adminHeaders() {
   return { 'Content-Type': 'application/json', 'x-admin-key': adminKey || '' };
@@ -874,12 +906,14 @@ function adminHeaders() {
 
 async function loadDB() {
   try {
-    const [cRes, bRes] = await Promise.all([
+    const [cRes, bRes, iRes] = await Promise.all([
       fetch('/api/admin/contacts',  { headers: adminHeaders() }),
       fetch('/api/admin/bookings',  { headers: adminHeaders() }),
+      fetch('/api/admin/inquiries', { headers: adminHeaders() }),
     ]);
-    if (cRes.status === 401 || bRes.status === 401) { doLogout(); alert('Your session expired. Please sign in again.'); return; }
+    if (cRes.status === 401 || bRes.status === 401 || iRes.status === 401) { doLogout(); alert('Your session expired. Please sign in again.'); return; }
     const problems = [];
+    if (iRes.ok) { const d = await iRes.json(); DB.inquiries = d.inquiries || []; } else problems.push('inquiries: ' + ((await iRes.json().catch(()=>({}))).error || iRes.status));
     if (cRes.ok) { const d = await cRes.json(); DB.contacts = d.contacts || []; } else problems.push('contacts: ' + ((await cRes.json().catch(()=>({}))).error || cRes.status));
     if (bRes.ok) { const d = await bRes.json(); DB.bookings = d.bookings || []; } else problems.push('bookings: ' + ((await bRes.json().catch(()=>({}))).error || bRes.status));
     showLoadStatus(problems.length ? 'Could not load live data from Airtable (' + problems.join('; ') + '). The numbers below may be out of date.' : '');
@@ -941,7 +975,7 @@ async function init() {
 // ═══════════════════════════════════════════════════════════
 // On phones the menu shows icons only, so every button gets a spoken name
 document.querySelectorAll('.nav-btn').forEach(b => b.setAttribute('aria-label', b.textContent.trim()));
-const TITLES = {analytics:'Analytics',contacts:'Contacts',bookings:'Bookings',members:'Members',social:'Social — Buffer',qr:'QR Codes',wednesday:'Wednesday Meditation'};
+const TITLES = {inquiries:'Inquiries',analytics:'Analytics',contacts:'Contacts',bookings:'Bookings',members:'Members',social:'Social — Buffer',qr:'QR Codes',wednesday:'Wednesday Meditation'};
 function showPanel(id) {
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(b => { b.classList.remove('active'); b.removeAttribute('aria-current'); });
@@ -1095,11 +1129,11 @@ async function wmAdd() {
 // ═══════════════════════════════════════════════════════════
 // STATS
 // ═══════════════════════════════════════════════════════════
-function renderAll() { renderContacts(); renderBookings(); renderMembers(); updateStats(); }
+function renderAll() { if (inqView) filterInq(); else renderInquiries(); renderContacts(); renderBookings(); renderMembers(); updateStats(); }
 function set(id,v) { const e=document.getElementById(id); if(e) e.textContent=v; }
 function updateStats() {
   const rev = DB.bookings.reduce((s,b)=>s+(b.amount||0),0);
-  const inq = DB.contacts.filter(c=>c.source && c.source!=='Manual Entry').length;
+  const inq = DB.inquiries.length;
   set('sv','—'); set('sb', DB.bookings.length); set('si', inq);
   set('sr','$'+rev.toLocaleString()); set('sc', DB.contacts.length); set('sm', DB.members.length);
   set('sv-c',''); set('sb-c',''); set('si-c',''); set('sr-c','');
@@ -1252,6 +1286,103 @@ function renderMembers(data, p) {
     :`<tr><td colspan="8" class="empty">No members yet.</td></tr>`;
   set('mCount', data.length+' member'+(data.length!==1?'s':''));
   renderPager('m', data.length, p, (p)=>renderMembers(DB.members.filter(x=>true),p));
+}
+
+// ═══════════════════════════════════════════════════════════
+// INQUIRIES — every person who reached out, with what they asked for
+// ═══════════════════════════════════════════════════════════
+const SRC_LABEL = { 'Website':'Website contact form', 'Angela Consult':'Free consult (ad page /start or booking)', 'Adrienne Zoom':'Free Zoom with Adrienne', 'Booking Request':'Online booking request', 'Inquiry':'Booking page inquiry', 'Meta Leads':'Meta lead form (imported)', 'Referral':'Referral', 'Event':'Event' };
+const srcLabel = s => SRC_LABEL[s] || s || 'Not recorded (older or added in Airtable)';
+let inqView = null;
+function fmtWhen(v) {
+  if (!v) return '—';
+  const d = new Date(v); if (isNaN(d)) return v;
+  return d.toLocaleString('en-US', { timeZone:'America/Los_Angeles', month:'short', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit' });
+}
+function inqComments(q) {
+  return String(q.notes||'').split('\n').filter(l => !/^(Ref #\d+|Asked about: |Ad attribution: )/.test(l)).join(' ').trim();
+}
+function inqAsked(q) { return [...new Set(q.requests.map(r=>r.practitioner).filter(Boolean))].join(', '); }
+function inqWhen(q) { const r = q.requests.find(r=>r.date||r.time); return r ? [r.date, r.time].filter(Boolean).join(' · ') : ''; }
+function inqStatus(q) { return q.requests.length ? q.requests[0].status : q.status; }
+function renderInquiries(data, p) {
+  data = data || inqView || DB.inquiries; p = p || pg.inquiries;
+  const src = document.getElementById('iqSrc');
+  if (src && src.options.length <= 1) {
+    [...new Set(DB.inquiries.map(q=>q.source))].forEach(v => { const o=document.createElement('option'); o.value=v; o.textContent=srcLabel(v); src.appendChild(o); });
+  }
+  const sl = data.slice((p-1)*PG, p*PG);
+  document.getElementById('tInq').innerHTML = sl.length ? sl.map(q => {
+    const c = inqComments(q);
+    return `<tr style="cursor:pointer" onclick="openInqDrawer('${q.id}')">
+      <td style="white-space:nowrap">${esc(fmtWhen(q.submitted))}</td>
+      <td><strong style="font-weight:400;color:var(--espresso)">${esc(q.name)}</strong>${q.refs.length?`<br><span style="font-size:10px;color:var(--text-body)">${esc(q.refs.join(' '))}</span>`:''}</td>
+      <td><a href="mailto:${esc(q.email)}" onclick="event.stopPropagation()" style="color:var(--copper)">${esc(q.email)}</a>${q.phone?`<br><a href="tel:${esc(q.phone)}" onclick="event.stopPropagation()" style="color:var(--copper)">${esc(q.phone)}</a>`:''}</td>
+      <td>${esc(srcLabel(q.source))}${q.fromMeta?' '+badge('bg','Meta ad'):''}</td>
+      <td>${esc(inqAsked(q)||'—')}</td>
+      <td>${esc(inqWhen(q)||'—')}</td>
+      <td style="max-width:260px;color:var(--text-body)">${esc(c.length>90?c.slice(0,90)+'…':(c||'—'))}</td>
+      <td>${badge(bStatus(inqStatus(q)), esc(inqStatus(q)))}</td>
+      <td><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openInqDrawer('${q.id}')">View</button></td>
+    </tr>`; }).join('')
+    : `<tr><td colspan="9" class="empty">No inquiries match.</td></tr>`;
+  set('iqCount', data.length + ' inquir' + (data.length!==1?'ies':'y'));
+  const el = document.getElementById('iqPager');
+  if (el) { const pages = Math.ceil(data.length/PG); el.innerHTML = pages<=1 ? '' : Array.from({length:pages},(_,i)=>i+1).map(i=>`<button class="pgbtn${i===p?' on':''}" onclick="pg.inquiries=${i};renderInquiries(null,${i})">${i}</button>`).join(''); }
+  const week = Date.now() - 7*864e5;
+  set('iqAll', DB.inquiries.length);
+  set('iqWeek', DB.inquiries.filter(q=>new Date(q.submitted)>=week).length);
+  set('iqMeta', DB.inquiries.filter(q=>q.fromMeta).length);
+  set('iqPend', DB.inquiries.filter(q=>q.requests.some(r=>r.status==='Pending')).length);
+}
+function filterInq() {
+  const q = (document.getElementById('iqQ').value||'').toLowerCase().trim();
+  const src = document.getElementById('iqSrc').value, ad = document.getElementById('iqAd').value;
+  inqView = DB.inquiries.filter(x =>
+    (!q || [x.name,x.email,x.phone,x.city,x.notes,x.refs.join(' '),...x.requests.map(r=>r.practitioner+' '+r.details+' '+r.title)].join(' ').toLowerCase().includes(q)) &&
+    (!src || x.source===src) && (!ad || (ad==='meta') === !!x.fromMeta));
+  if (!q && !src && !ad) inqView = null;
+  pg.inquiries = 1; renderInquiries(null, 1);
+}
+function openInqDrawer(id) {
+  const q = DB.inquiries.find(x=>x.id===id); if (!q) return;
+  const reqs = q.requests.map(r => `<div style="border:1px solid var(--line);padding:10px 12px;margin-bottom:8px">
+      <div style="font-size:11px;margin-bottom:4px">${badge(bStatus(r.status), esc(r.status))} <span style="color:var(--text-body)">sent ${esc(fmtWhen(r.submitted))}</span></div>
+      ${r.practitioner?`<div><strong style="font-weight:500">${esc(r.practitioner)}</strong></div>`:''}
+      ${(r.date||r.time)?`<div>Requested: ${esc([r.date,r.time].filter(Boolean).join(' · '))}</div>`:''}
+      ${r.details?`<div style="white-space:pre-wrap;color:var(--text-body);margin-top:4px">${esc(r.details)}</div>`:''}
+      <div style="margin-top:8px;display:flex;gap:6px">
+        ${r.status!=='Confirmed'?`<button class="btn btn-primary btn-sm" onclick="setInqReq('${r.id}','Confirmed')">Mark confirmed</button>`:''}
+        ${r.status!=='Cancelled'?`<button class="btn btn-ghost btn-sm" onclick="setInqReq('${r.id}','Cancelled')">Cancel</button>`:''}
+      </div></div>`).join('');
+  openDrawer(q.name, srcLabel(q.source),
+    dr('Received', esc(fmtWhen(q.submitted))) +
+    dr('Email', `<a href="mailto:${esc(q.email)}" style="color:var(--copper)">${esc(q.email)}</a>`) +
+    dr('Phone', q.phone?`<a href="tel:${esc(q.phone)}" style="color:var(--copper)">${esc(q.phone)}</a>`:'—') +
+    dr('City', esc(q.city||'—')) +
+    dr('Came from', esc(srcLabel(q.source))) +
+    dr('Meta ad', q.fromMeta ? 'Yes' + (q.adSource?` (${esc(q.adSource)})`:'') : 'Not recorded (see note below)') +
+    (q.refs.length ? dr('Slack ref', esc(q.refs.join(' '))) : '') +
+    dr('Comments', `<span style="white-space:pre-wrap">${esc(inqComments(q)||'—')}</span>`) +
+    dr('Requests', reqs || '—') +
+    `<p style="font-size:10px;color:var(--text-body);margin-top:14px;line-height:1.6">"Meta ad" is only known when the visitor accepted cookies on an ad link, or the person was imported from a Meta lead form. Others may still have come from an ad.</p>`,
+    `<a href="mailto:${esc(q.email)}?subject=${encodeURIComponent('Getting back to you')}" class="btn btn-primary btn-sm">Email</a>
+     ${q.phone?`<a href="tel:${esc(q.phone)}" class="btn btn-ghost btn-sm">Call</a><a href="sms:${esc(q.phone)}" class="btn btn-ghost btn-sm">Text</a>`:''}`);
+}
+async function setInqReq(id, status) {
+  try {
+    const res = await fetch(`/api/admin/bookings/${id}`, { method:'PATCH', headers: adminHeaders(), body: JSON.stringify({ status }) });
+    if (!res.ok) { const d = await res.json().catch(()=>({})); throw new Error(d.error || res.status); }
+    DB.inquiries.forEach(q => q.requests.forEach(r => { if (r.id===id) r.status = status; }));
+    const b = DB.bookings.find(b=>b.id===id); if (b) b.status = status;
+    closeDrawer(); renderAll();
+  } catch (err) { alert("Couldn't update: " + err.message); }
+}
+function exportInqCSV() {
+  const headers = ['Received','Name','Email','Phone','City','Came from','Meta ad','Ad detail','Asked about','Requested time','Status','Comments','Request details','Refs'];
+  const rows = (inqView||DB.inquiries).map(q => [fmtWhen(q.submitted), q.name, q.email, q.phone, q.city, srcLabel(q.source), q.fromMeta?'Yes':'', q.adSource, inqAsked(q), inqWhen(q), inqStatus(q), inqComments(q), q.requests.map(r=>r.details).join(' | '), q.refs.join(' ')]);
+  const csv = [headers,...rows].map(r=>r.map(v=>'"'+String(v||'').replace(/"/g,'""')+'"').join(',')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download = 'inquiries.csv'; a.click();
 }
 
 function esc(s) {
