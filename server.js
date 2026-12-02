@@ -946,7 +946,7 @@ Allow: /
 Disallow: /admin.html
 Disallow: /portal.html
 
-Sitemap: https://compoundoc.com/sitemap.xml`
+Sitemap: https://www.compoundoc.com/sitemap.xml`
   );
 });
 
@@ -954,7 +954,7 @@ Sitemap: https://compoundoc.com/sitemap.xml`
 // SITEMAP
 // ════════════════════════════════════════════════════════
 app.get('/sitemap.xml', (req, res) => {
-  const base = 'https://compoundoc.com';
+  const base = 'https://www.compoundoc.com';
   const today = new Date().toISOString().split('T')[0];
   const urls = [
     { loc: '/',                                  priority: '1.0', freq: 'weekly' },

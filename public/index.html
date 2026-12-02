@@ -11,14 +11,14 @@
 <meta http-equiv="Expires" content="0">
 <title>The Compound Wellness — Precision Lifestyle Architecture</title>
 <meta name="description" id="meta-desc" content="A concierge health ecosystem delivering holistic primary medicine, IV therapy, sound healing, and structural care — all in your home in Orange County, CA.">
-<link rel="canonical" id="canonical" href="https://compoundoc.com/">
+<link rel="canonical" id="canonical" href="https://www.compoundoc.com/">
 <!-- Open Graph -->
 <meta property="og:type" content="website" id="og-type">
 <meta property="og:site_name" content="The Compound Wellness">
-<meta property="og:url" id="og-url" content="https://compoundoc.com/">
+<meta property="og:url" id="og-url" content="https://www.compoundoc.com/">
 <meta property="og:title" id="og-title" content="The Compound Wellness — Precision Lifestyle Architecture">
 <meta property="og:description" id="og-desc" content="A concierge health ecosystem delivering holistic primary medicine, IV therapy, sound healing, and structural care — all in your home in Orange County, CA.">
-<meta property="og:image" id="og-image" content="https://compoundoc.com/founder-photo.webp">
+<meta property="og:image" id="og-image" content="https://www.compoundoc.com/founder-photo.webp">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <!-- Twitter Card -->
@@ -26,17 +26,17 @@
 <meta name="twitter:site" content="@compoundoc">
 <meta name="twitter:title" id="tw-title" content="The Compound Wellness — Precision Lifestyle Architecture">
 <meta name="twitter:description" id="tw-desc" content="A concierge health ecosystem delivering holistic primary medicine, IV therapy, sound healing, and structural care — all in your home in Orange County, CA.">
-<meta name="twitter:image" id="tw-image" content="https://compoundoc.com/founder-photo.webp">
+<meta name="twitter:image" id="tw-image" content="https://www.compoundoc.com/founder-photo.webp">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@graph": [
     {
       "@type": "LocalBusiness",
-      "@id": "https://compoundoc.com/#business",
+      "@id": "https://www.compoundoc.com/#business",
       "name": "The Compound Wellness",
-      "url": "https://compoundoc.com",
-      "logo": "https://compoundoc.com/founder-photo.webp",
+      "url": "https://www.compoundoc.com",
+      "logo": "https://www.compoundoc.com/founder-photo.webp",
       "description": "A concierge health ecosystem delivering holistic primary medicine, IV therapy, sound healing, and structural care — all in your home in Orange County, CA.",
       "telephone": "+19495900724",
       "email": "hello@compoundoc.com",
@@ -59,10 +59,10 @@
     },
     {
       "@type": "WebSite",
-      "@id": "https://compoundoc.com/#website",
-      "url": "https://compoundoc.com",
+      "@id": "https://www.compoundoc.com/#website",
+      "url": "https://www.compoundoc.com",
       "name": "The Compound Wellness",
-      "publisher": { "@id": "https://compoundoc.com/#business" }
+      "publisher": { "@id": "https://www.compoundoc.com/#business" }
     }
   ]
 }
@@ -3222,12 +3222,12 @@ function goToScreen(id) {
     history.pushState({page:'survey',screen:'result'}, '', '/assessment/results');
     document.title = 'Your Pathway Results — The Compound Wellness';
     document.getElementById('meta-desc').setAttribute('content','Your personalized wellness pathway recommendation from The Compound Wellness.');
-    document.getElementById('canonical').setAttribute('href','https://compoundoc.com/assessment/results');
+    document.getElementById('canonical').setAttribute('href','https://www.compoundoc.com/assessment/results');
   } else if (location.pathname === '/assessment/results') {
     history.pushState({page:'survey'}, '', '/assessment');
     document.title = 'Take the Assessment — The Compound Wellness';
     document.getElementById('meta-desc').setAttribute('content','Answer a few questions and we\'ll recommend the right practitioners and pathway for your goals.');
-    document.getElementById('canonical').setAttribute('href','https://compoundoc.com/assessment');
+    document.getElementById('canonical').setAttribute('href','https://www.compoundoc.com/assessment');
   }
 }
 
@@ -3526,7 +3526,7 @@ updateProgressBar();
       if(announcer) announcer.textContent = 'Navigated to: ' + (meta ? meta.title.split(' — ')[0] : id);
     }, 150);
     document.title = meta.title;
-    const canonUrl = 'https://compoundoc.com' + path;
+    const canonUrl = 'https://www.compoundoc.com' + path;
     document.getElementById('meta-desc').setAttribute('content', meta.desc);
     document.getElementById('canonical').setAttribute('href', canonUrl);
     document.getElementById('og-url').setAttribute('content', canonUrl);
